@@ -1,0 +1,68 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Document - загруженный пользователем документ
+model Document {
+  id          String   @id @default(cuid())
+  filename    String   // Оригинальное имя файла
+  fileType    String   // pdf, txt, docx
+  fileSize    Int      // Размер в байтах
+  content     String   // Полный текст документа
+  chunkCount  Int      @default(0) // Количество чанков
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  chunks      Chunk[]
+  
+  @@map("documents")
+}
+
+// Chunk - фрагмент текста для поиска
+model Chunk {
+  id           String   @id @default(cuid())
+  documentId   String
+  content      String   // Текст фрагмента
+  chunkIndex   Int      // Порядковый номер чанка в документе
+  startOffset  Int      // Начальная позиция в оригинальном тексте
+  endOffset    Int      // Конечная позиция
+  embedding    String?  // JSON-массив вектора (для будущего использования)
+  keywords     String?  // JSON-массив ключевых слов
+  createdAt    DateTime @default(now())
+  document     Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  
+  @@index([documentId])
+  @@map("chunks")
+}
+
+// ChatSession - сессия диалога
+model ChatSession {
+  id          String   @id @default(cuid())
+  title       String?  // Название сессии (может генерироваться из первого вопроса)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  messages    ChatMessage[]
+  
+  @@map("chat_sessions")
+}
+
+// ChatMessage - сообщение в диалоге
+model ChatMessage {
+  id          String   @id @default(cuid())
+  sessionId   String
+  role        String   // "user" или "assistant"
+  content     String   // Текст сообщения
+  sources     String?  // JSON-массив источников (идентификаторы чанков)
+  createdAt   DateTime @default(now())
+  session     ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  
+  @@index([sessionId])
+  @@map("chat_messages")
+}
